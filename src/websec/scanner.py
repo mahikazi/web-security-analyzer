@@ -1,3 +1,4 @@
+
 import httpx
 
 from websec.models import Finding, ScanResult, Severity, Status
@@ -5,13 +6,14 @@ from websec.http import validate_url, collect_http, analyze_redirects
 from websec.headers import analyze_headers
 from websec.tls import collect_tls, analyze_tls
 
+
 def scan(url: str) -> ScanResult:
     """Run HTTP, security header, and TLS analysis on a target."""
 
     result = ScanResult(target=url)
 
     try:
-        validate_url(url)
+        url = validate_url(url)
 
     except ValueError as exc:
         result.findings.append(
@@ -72,7 +74,7 @@ def scan(url: str) -> ScanResult:
                 status=Status.UNKNOWN,
                 description="No HTTP response was available for header analysis.",
                 evidence="The HTTP response list was empty.",
-                recommendation="Retry the scan when the target is unavailable.",
+                recommendation="Retry the scan when the target is available.",
             )
         )
 
