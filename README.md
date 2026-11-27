@@ -7,8 +7,6 @@ Built as a cybersecurity portfolio project to practice Python, networking, web s
 
 ## Features
 
-Currently implemented:
-
 - URL validation and HTTP response collection using HTTPX
 - Detection of HTTPS-to-HTTP redirects and missing HTTPS upgrades
 - Security header analysis for:
@@ -22,6 +20,7 @@ Currently implemented:
   - Certificate expiration checks
   - Negotiated TLS version detection
   - Negotiated cipher information
+- Unified scanner combining HTTP, header, and TLS analysis
 - Structured findings with severity, evidence, and recommendations
 - Automated tests using Pytest
 
@@ -47,13 +46,24 @@ source .venv/bin/activate
 python3 -m pip install -e ".[dev]"
 ```
 
+## Usage
+
+```python
+from websec.scanner import scan
+
+result = scan("https://example.com")
+
+for finding in result.findings:
+    print(finding.check_id, finding.status.value, finding.title)
+```
+
+Only scan websites you own or are authorized to assess. Do not expose the scanner as a public service without additional SSRF safeguards.
+
 ## Running Tests
 
 ```bash
 python3 -m pytest -v
 ```
-
-The HTTP, security header, and TLS analyzers currently work as Python modules. A unified scanner and command-line interface are planned.
 
 ## Development Roadmap
 
@@ -61,7 +71,7 @@ The HTTP, security header, and TLS analyzers currently work as Python modules. A
 - [x] HTTP collection and redirect analysis
 - [x] HTTP security header analysis
 - [x] TLS certificate and encryption analysis
-- [ ] Unified security scanner
+- [x] Unified security scanner
 - [ ] CLI, JSON reports, and Streamlit dashboard
 - [ ] Final testing, documentation, and release
 
@@ -69,5 +79,5 @@ The HTTP, security header, and TLS analyzers currently work as Python modules. A
 
 **In development.**
 
-- The HTTP, security header, and TLS modules are implemented.
-- The complete scanning interface is still being built.
+- The unified security scanner is implemented.
+- CLI, reporting, and dashboard development are planned.
