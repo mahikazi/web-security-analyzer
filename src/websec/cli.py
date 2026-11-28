@@ -27,30 +27,58 @@ def display_results(
     console.print("\n[bold cyan]WEBSEC — Web Security Analyzer[/]")
     console.print("Target:", Text(result.target))
 
-    table = Table(
-        title="Security Findings",
-        show_lines=True,
-    )
+    if console.width < 100:
+        for finding in result.findings:
+            console.rule(
+                Text(finding.check_id),
+                style="dim",
+            )
 
-    table.add_column("Check ID")
-    table.add_column("Finding")
-    table.add_column("Severity")
-    table.add_column("Status")
-    table.add_column("Evidence")
+            console.print(
+                Text(finding.title, style="bold")
+            )
 
-    for finding in result.findings:
-        table.add_row(
-            Text(finding.check_id),
-            Text(finding.title),
-            Text(finding.severity.value.upper()),
-            Text(
-                finding.status.value.upper(),
-                style=STATUS_COLORS[finding.status],
-            ),
-            Text(finding.evidence),
+            console.print(
+                Text(
+                    f"Status: {finding.status.value.upper()}",
+                    style=STATUS_COLORS[finding.status],
+                )
+            )
+
+            console.print(
+                f"Severity: {finding.severity.value.upper()}"
+            )
+
+            console.print(
+                "Evidence:",
+                Text(finding.evidence),
+            )
+
+    else:
+        table = Table(
+            title="Security Findings",
+            show_lines=True,
         )
 
-    console.print(table)
+        table.add_column("Check ID", no_wrap=True)
+        table.add_column("Finding", ratio=2)
+        table.add_column("Severity", no_wrap=True)
+        table.add_column("Status", no_wrap=True)
+        table.add_column("Evidence", ratio=3)
+
+        for finding in result.findings:
+            table.add_row(
+                Text(finding.check_id),
+                Text(finding.title),
+                Text(finding.severity.value.upper()),
+                Text(
+                    finding.status.value.upper(),
+                    style=STATUS_COLORS[finding.status],
+                ),
+                Text(finding.evidence),
+            )
+
+        console.print(table)
 
     summary = summarize(result)
 

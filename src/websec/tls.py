@@ -1,10 +1,13 @@
 import socket
 import ssl
+import certifi
+
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from websec.models import Finding, Severity, Status
+
 
 @dataclass
 class TLSResult:
@@ -16,8 +19,8 @@ class TLSResult:
     cipher_bits: int | None = None
     error: str | None = None
 
+
 def collect_tls(url: str) -> TLSResult:
-    """Collect verified TLS information from an HTTPS URL."""
     result = TLSResult(target=url)
 
     try:
@@ -32,35 +35,42 @@ def collect_tls(url: str) -> TLSResult:
             return result
 
         if parsed.username is not None or parsed.password is not None:
-            result.error = "URLS containing credentials are not supported."
+            result.error = "URLs containing credentials are not supported."
             return result
 
-        port = parsed.port or 443
+        port = parsed.port if parsed.port is not None else 443
 
         if port != 443:
             result.error = "TLS analysis currently supports port 443 only."
             return result
 
-        context = ssl.create_default_context()
+        context = ssl.create_default_context(
+            cafile=certifi.where()
+        )
 
         with socket.create_connection(
             (parsed.hostname, port),
             timeout=5,
         ) as connection:
+
             with context.wrap_socket(
                 connection,
                 server_hostname=parsed.hostname,
             ) as tls_socket:
+
                 result.verified = True
 
                 certificate = tls_socket.getpeercert()
                 expiration = certificate.get("notAfter")
 
                 if expiration:
-                    timestamp = ssl.cert_time_to_seconds(expiration)
+                    timestamp = ssl.cert_time_to_seconds(
+                        expiration
+                    )
+
                     result.expires_at = datetime.fromtimestamp(
                         timestamp,
-                        tz=timezone.utc
+                        tz=timezone.utc,
                     )
 
                 result.protocol = tls_socket.version()
@@ -79,12 +89,14 @@ def collect_tls(url: str) -> TLSResult:
 
     return result
 
+
 def analyze_tls(result: TLSResult) -> list[Finding]:
-    """Convert TLS information into security findings."""
     findings = []
 
     if not result.verified:
-        is_https = urlsplit(result.target).scheme.lower() == "https"
+        is_https = (
+            urlsplit(result.target).scheme.lower() == "https"
+        )
 
         findings.append(
             Finding(
@@ -92,17 +104,11 @@ def analyze_tls(result: TLSResult) -> list[Finding]:
                 title="TLS Certificate Verification",
                 severity=Severity.HIGH if is_https else Severity.INFO,
                 status=Status.ERROR if is_https else Status.UNKNOWN,
-                description=(
-                    "The TLS certificate could not be verified."
-                    if is_https
-                    else "TLS analysis does not apply to HTTP URLs."
-                ),
-                evidence=result.error or "No verified TLS connection.",
+                description="The TLS certificate could not be verified.",
+                evidence=result.error or "TLS verification unavailable.",
                 recommendation=(
-                    "Check the certificate, hostname, trust chain, "
-                    "and TLS configuration."
-                    if is_https
-                    else "Use an HTTPS URL to analyze TLS."
+                    "Check the certificate, hostname, "
+                    "trust chain, and TLS configuration."
                 ),
             )
         )
@@ -120,62 +126,58 @@ def analyze_tls(result: TLSResult) -> list[Finding]:
                 "and hostname verification."
             ),
             evidence="Verified TLS handshake completed successfully.",
-            recommendation="Continue maintaining a valid TLS certificate."
+            recommendation="Continue maintaining a valid TLS certificate.",
         )
     )
 
     if result.expires_at is not None:
-        now = datetime.now(timezone.utc)
-        remaining = result.expires_at - now
+        remaining = result.expires_at - datetime.now(timezone.utc)
+
         days_remaining = remaining.total_seconds() / 86400
 
         if days_remaining < 0:
             expiration_status = Status.FAIL
             expiration_severity = Severity.HIGH
+
         elif days_remaining < 30:
             expiration_status = Status.WARNING
             expiration_severity = Severity.MEDIUM
+
         else:
             expiration_status = Status.PASS
             expiration_severity = Severity.INFO
 
-        findings.append(
-            Finding(
-                check_id="TLS-002",
-                title="TLS Certificate Expiration",
-                severity=expiration_severity,
-                status=expiration_status,
-                description="Checks when the TLS certificate expires.",
-                evidence=(
-                    f"Certificate expires at "
-                    f"{result.expires_at.isoformat()} "
-                    f"({days_remaining:.1f} days remaining)."
-                ),
-                recommendation=(
-                    "Renew the certificate before it expires."
-                ),
-            )
+        expiration_evidence = (
+            f"Certificate expires at "
+            f"{result.expires_at.isoformat()} "
+            f"({days_remaining:.1f} days remaining)."
         )
 
     else:
-        findings.append(
-            Finding(
-                check_id="TLS-002",
-                title="TLS Certificate Expiration",
-                severity=Severity.INFO,
-                status=Status.UNKNOWN,
-                description="Certificate expiration could not be determined.",
-                evidence="No expiration date was available.",
-                recommendation="Inspect the certificate expiration manually.",
-            )
-        )
+        expiration_status = Status.UNKNOWN
+        expiration_severity = Severity.INFO
+        expiration_evidence = "Certificate expiration unavailable."
 
-    if result.protocol is None:
-        protocol_status = Status.UNKNOWN
-        protocol_severity = Severity.INFO
-    elif result.protocol in ("TLSv1.2", "TLSv1.3"):
+    findings.append(
+        Finding(
+            check_id="TLS-002",
+            title="TLS Certificate Expiration",
+            severity=expiration_severity,
+            status=expiration_status,
+            description="Checks when the TLS certificate expires.",
+            evidence=expiration_evidence,
+            recommendation="Renew the certificate before it expires.",
+        )
+    )
+
+    if result.protocol in {"TLSv1.2", "TLSv1.3"}:
         protocol_status = Status.PASS
         protocol_severity = Severity.INFO
+
+    elif result.protocol is None:
+        protocol_status = Status.UNKNOWN
+        protocol_severity = Severity.INFO
+
     else:
         protocol_status = Status.WARNING
         protocol_severity = Severity.HIGH
@@ -186,13 +188,29 @@ def analyze_tls(result: TLSResult) -> list[Finding]:
             title="Negotiated TLS Version",
             severity=protocol_severity,
             status=protocol_status,
-            description="Checks the TLS version negotiated by this connection.",
-            evidence=f"Negotiated protocol: {result.protocol or 'Unknown'}",
+            description=(
+                "Checks the TLS version negotiated "
+                "by this connection."
+            ),
+            evidence=(
+                f"Negotiated protocol: "
+                f"{result.protocol or 'Unavailable'}"
+            ),
             recommendation=(
-                "Prefer TLS 1.2 or TLS 1.3 and disable obsolete protocols."
+                "Prefer TLS 1.2 or TLS 1.3 "
+                "and disable obsolete protocols."
             ),
         )
     )
+
+    if result.cipher:
+        cipher_evidence = (
+            f"Cipher: {result.cipher}; "
+            f"secret bits: {result.cipher_bits}"
+        )
+
+    else:
+        cipher_evidence = "Negotiated cipher unavailable."
 
     findings.append(
         Finding(
@@ -200,14 +218,14 @@ def analyze_tls(result: TLSResult) -> list[Finding]:
             title="Negotiated Cipher",
             severity=Severity.INFO,
             status=Status.UNKNOWN,
-            description="Reports the cipher negotiated by this connection.",
-            evidence=(
-                f"Cipher: {result.cipher or 'Unknown'}; "
-                f"secret bits: {result.cipher_bits}"
+            description=(
+                "Reports the cipher negotiated "
+                "by this connection."
             ),
+            evidence=cipher_evidence,
             recommendation=(
-                "Review cipher configuration and prefer modern "
-                "authenticated encryption suites."
+                "Review cipher configuration and prefer "
+                "modern authenticated encryption suites."
             ),
         )
     )
