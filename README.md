@@ -6,7 +6,7 @@ command-line interface and interactive dashboard.
 
 ## Dashboard
 
-![WEBSEC Dashboard](docs/dashboard.png)
+![WEBSEC Dashboard](docs/dashboard.png?v=2)
 
 ## Features
 
