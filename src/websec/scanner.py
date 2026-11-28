@@ -1,5 +1,6 @@
-
 import httpx
+
+from urllib.parse import urlsplit
 
 from websec.models import Finding, ScanResult, Severity, Status
 from websec.http import validate_url, collect_http, analyze_redirects
@@ -49,11 +50,13 @@ def scan(url: str) -> ScanResult:
             )
         )
 
+        if urlsplit(url).scheme.lower() == "https":
+            tls_result = collect_tls(url)
+            result.findings.extend(analyze_tls(tls_result))
+
         return result
 
-    result.findings.extend(
-        analyze_redirects(http_result)
-    )
+    result.findings.extend(analyze_redirects(http_result))
 
     if http_result.responses:
         final_response = http_result.responses[-1]
@@ -79,9 +82,6 @@ def scan(url: str) -> ScanResult:
         )
 
     tls_result = collect_tls(http_result.final_url)
-
-    result.findings.extend(
-        analyze_tls(tls_result)
-    )
+    result.findings.extend(analyze_tls(tls_result))
 
     return result

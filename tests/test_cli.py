@@ -1,13 +1,10 @@
 import json
 
-from websec.cli import main
+from io import StringIO
+from rich.console import Console
 
-from websec.models import (
-    Finding,
-    ScanResult,
-    Severity,
-    Status,
-)
+from websec.cli import main, display_results
+from websec.models import Finding, ScanResult, Severity, Status
 
 
 def make_result(status=Status.PASS):
@@ -33,9 +30,7 @@ def test_cli_displays_results(monkeypatch, capsys):
         lambda url: make_result(),
     )
 
-    exit_code = main(
-        ["https://example.com"]
-    )
+    exit_code = main(["https://example.com"])
 
     output = capsys.readouterr().out
 
@@ -77,9 +72,7 @@ def test_cli_returns_error_exit_code(monkeypatch):
         lambda url: make_result(Status.ERROR),
     )
 
-    exit_code = main(
-        ["https://example.com"]
-    )
+    exit_code = main(["https://example.com"])
 
     assert exit_code == 1
 
@@ -121,8 +114,44 @@ def test_cli_security_failure_is_reported(monkeypatch):
         lambda url: make_result(Status.FAIL),
     )
 
-    exit_code = main(
-        ["https://example.com"]
-    )
+    exit_code = main(["https://example.com"])
 
     assert exit_code == 0
+
+
+def test_cli_narrow_terminal():
+    output = StringIO()
+
+    console = Console(
+        file=output,
+        width=40,
+        color_system=None,
+    )
+
+    display_results(make_result(), console)
+
+    text = output.getvalue()
+
+    assert "HDR-001" in text
+    assert "Status: PASS" in text
+    assert "Severity: INFO" in text
+    assert "Sample evidence." in text
+
+
+def test_cli_wide_terminal():
+    output = StringIO()
+
+    console = Console(
+        file=output,
+        width=120,
+        color_system=None,
+    )
+
+    display_results(make_result(), console)
+
+    text = output.getvalue()
+
+    assert "Security Findings" in text
+    assert "HDR-001" in text
+    assert "PASS" in text
+    assert "Sample evidence." in text

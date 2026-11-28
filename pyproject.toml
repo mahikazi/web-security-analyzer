@@ -1,16 +1,16 @@
-
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "web-security-analyzer"
-version = "0.1.0"
+version = "1.0.0"
 description = "A Python-based web security analyzer"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "httpx",
+    "certifi",
     "rich",
     "streamlit",
 ]
