@@ -20,6 +20,9 @@ dev = [
     "pytest",
 ]
 
+[project.scripts]
+websec = "websec.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
