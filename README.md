@@ -7,30 +7,25 @@ Built as a cybersecurity portfolio project to practice Python, networking, web s
 
 ## Features
 
-- URL validation and HTTP response collection using HTTPX
-- Detection of HTTPS-to-HTTP redirects and missing HTTPS upgrades
-- Security header analysis for:
+- URL validation and HTTP response collection
+- HTTPS redirect and downgrade detection
+- Security header analysis:
   - Strict-Transport-Security (HSTS)
   - Content-Security-Policy (CSP)
   - X-Frame-Options
   - X-Content-Type-Options
   - Referrer-Policy
-- TLS certificate and encryption analysis:
-  - Certificate chain and hostname verification
-  - Certificate expiration checks
-  - Negotiated TLS version detection
-  - Negotiated cipher information
-- Unified scanner combining HTTP, header, and TLS analysis
+- TLS certificate verification and expiration checks
+- Negotiated TLS version and cipher analysis
 - Structured findings with severity, evidence, and recommendations
+- Command-line interface with Rich
+- Interactive Streamlit dashboard
+- JSON report generation and export
 - Automated tests using Pytest
-
-Security header checks use basic configuration rules and do not replace a full security assessment. TLS analysis reports the protocol and cipher negotiated during a single connection.
 
 ## Tech Stack
 
-Python · HTTPX · SSL · Pytest · Git
-
-Planned: Rich, Streamlit
+Python · HTTPX · SSL · Rich · Streamlit · Pytest · Git
 
 ## Installation
 
@@ -48,6 +43,36 @@ python3 -m pip install -e ".[dev]"
 
 ## Usage
 
+### Command-Line Interface
+
+```bash
+websec https://example.com
+```
+
+Export a JSON report:
+
+```bash
+websec https://example.com -o examples/sample-report.json
+```
+
+View available arguments:
+
+```bash
+websec --help
+```
+
+### Streamlit Dashboard
+
+```bash
+python3 -m streamlit run src/websec/app.py --server.address 127.0.0.1
+```
+
+Open http://localhost:8501 in your browser.
+
+The dashboard provides scan summaries, detailed findings, status filters, and JSON report downloads.
+
+### Python API
+
 ```python
 from websec.scanner import scan
 
@@ -57,13 +82,19 @@ for finding in result.findings:
     print(finding.check_id, finding.status.value, finding.title)
 ```
 
-Only scan websites you own or are authorized to assess. Do not expose the scanner as a public service without additional SSRF safeguards.
-
 ## Running Tests
 
 ```bash
 python3 -m pytest -v
 ```
+
+## Limitations
+
+- Security header checks use basic configuration rules.
+- TLS analysis reports the protocol and cipher negotiated during a single connection.
+- WEBSEC does not replace a comprehensive security assessment.
+- Only scan websites you own or are authorized to assess.
+- Do not expose the scanner as a public service without additional SSRF safeguards.
 
 ## Development Roadmap
 
@@ -72,12 +103,9 @@ python3 -m pytest -v
 - [x] HTTP security header analysis
 - [x] TLS certificate and encryption analysis
 - [x] Unified security scanner
-- [ ] CLI, JSON reports, and Streamlit dashboard
+- [x] CLI, JSON reports, and Streamlit dashboard
 - [ ] Final testing, documentation, and release
 
 ## Status
 
-**In development.**
-
-- The unified security scanner is implemented.
-- CLI, reporting, and dashboard development are planned.
+Core functionality implemented. Final testing and release preparation are in progress.
