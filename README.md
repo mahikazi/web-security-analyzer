@@ -1,4 +1,4 @@
-# WEBSEC — Web Security Analyzer
+# WEBSEC: Web Security Analyzer
 
 A Python-based tool for analyzing HTTP security headers,
 HTTPS redirects, and TLS configurations through a
